@@ -15,4 +15,6 @@ public class EventData
     public string? UserAgent { get; set; }
 
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+
+    public Guid AppId { get; set; }
 }

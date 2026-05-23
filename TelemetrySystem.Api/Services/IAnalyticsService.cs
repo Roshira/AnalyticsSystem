@@ -1,12 +1,22 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TelemetrySystem.Api.Data;
+using TelemetrySystem.Api.Models;
 
 namespace TelemetrySystem.Api.Services;
 
 public interface IAnalyticsService
 {
-    Task<object> GetGeneralStatsAsync();
-    Task<object> GetFunnelAsync(string step1Url, string step2Url);
+    Task<object> GetGeneralStatsAsync(Guid appId);
+    Task<object> GetDailyStatsAsync(Guid appId, DateTime from, DateTime to);
+    Task<object> GetFunnelAsync(Guid appId);
+    Task<object> GetClickStatsAsync(Guid appId);
+
+    // Методи для No-Code конструктора
+    Task<object> CalculateCustomFunnelAsync(Guid appId, Guid funnelId, string mode);
+    Task<CustomFunnel> SaveFunnelAsync(CustomFunnel funnel);
+    Task<List<CustomFunnel>> GetFunnelsByAppIdAsync(Guid appId);
+
+
 }
 
 public class AnalyticsService : IAnalyticsService
@@ -18,50 +28,106 @@ public class AnalyticsService : IAnalyticsService
         _dbContext = dbContext;
     }
 
-    public async Task<object> GetGeneralStatsAsync()
+    public async Task<object> GetGeneralStatsAsync(Guid appId)
     {
-        var totalEvents = await _dbContext.Events.CountAsync();
+        var query = _dbContext.Events.Where(e => e.AppId == appId);
+        var totalEvents = await query.CountAsync();
+        var eventsByType = await query.GroupBy(e => e.EventType)
+            .Select(g => new { EventType = g.Key, Count = g.Count() }).ToListAsync();
+        var uniqueUsers = await query.Select(e => e.SessionId).Distinct().CountAsync();
 
-        var eventsByType = await _dbContext.Events
-            .GroupBy(e => e.EventType)
-            .Select(g => new { EventType = g.Key, Count = g.Count() })
+        return new { TotalEvents = totalEvents, UniqueUsers = uniqueUsers, EventsByType = eventsByType };
+    }
+
+    public async Task<object> GetDailyStatsAsync(Guid appId, DateTime from, DateTime to)
+    {
+        // Приводимо до початку/кінця дня для точного пошуку
+        var startDate = from.Date;
+        var endDate = to.Date;
+
+        var statsRaw = await _dbContext.Events
+            .Where(e => e.AppId == appId && e.Timestamp.Date >= startDate && e.Timestamp.Date <= endDate)
+            .GroupBy(e => e.Timestamp.Date)
+            .Select(g => new
+            {
+                Date = g.Key,
+                TotalEvents = g.Count(),
+                UniqueSessions = g.Select(e => e.SessionId).Distinct().Count()
+            })
+            .OrderBy(x => x.Date)
             .ToListAsync();
 
-        var uniqueUsers = await _dbContext.Events
-            .Select(e => e.SessionId)
-            .Distinct()
-            .CountAsync();
-
-        return new
+        return statsRaw.Select(x => new
         {
-            TotalEvents = totalEvents,
-            UniqueUsers = uniqueUsers,
-            EventsByType = eventsByType
+            Date = x.Date.ToString("dd.MM"),
+            TotalEvents = x.TotalEvents,
+            UniqueSessions = x.UniqueSessions
+        }).ToList();
+    }
+
+    public async Task<object> GetFunnelAsync(Guid appId)
+    {
+        var totalHome = await _dbContext.Events.Where(e => e.AppId == appId && e.Url == "/").Select(e => e.SessionId).Distinct().CountAsync();
+        var totalRegister = await _dbContext.Events.Where(e => e.AppId == appId && e.Url == "/register").Select(e => e.SessionId).Distinct().CountAsync();
+        var totalSuccess = await _dbContext.Events.Where(e => e.AppId == appId && e.Url == "/dashboard").Select(e => e.SessionId).Distinct().CountAsync();
+
+        return new[] {
+            new { Step = "Відвідали сайт", Count = totalHome },
+            new { Step = "Перейшли до реєстрації", Count = totalRegister },
+            new { Step = "Стали клієнтами", Count = totalSuccess }
         };
     }
 
-    // Приклад побудови простої воронки конверсії
-    public async Task<object> GetFunnelAsync(string step1Url, string step2Url)
+    public async Task<object> GetClickStatsAsync(Guid appId)
     {
-        var step1Users = await _dbContext.Events
-            .Where(e => e.Url.Contains(step1Url))
-            .Select(e => e.SessionId)
-            .Distinct()
+        return await _dbContext.Events
+            .Where(e => e.AppId == appId && e.EventType == "click" && e.ElementTag != null)
+            .GroupBy(e => new { e.ElementTag, e.Url })
+            .Select(g => new { Element = g.Key.ElementTag, Url = g.Key.Url, Clicks = g.Count() })
+            .OrderByDescending(x => x.Clicks)
+            .Take(20)
             .ToListAsync();
-
-        var step2Users = await _dbContext.Events
-            .Where(e => step1Users.Contains(e.SessionId) && e.Url.Contains(step2Url))
-            .Select(e => e.SessionId)
-            .Distinct()
-            .CountAsync();
-
-        return new
-        {
-            Step1Count = step1Users.Count,
-            Step2Count = step2Users,
-            ConversionRate = step1Users.Count > 0
-                ? Math.Round((double)step2Users / step1Users.Count * 100, 2)
-                : 0
-        };
     }
+
+    // --- РЕАЛІЗАЦІЯ КОНСТРУКТОРА ---
+
+    public async Task<CustomFunnel> SaveFunnelAsync(CustomFunnel funnel)
+    {
+        _dbContext.Funnels.Add(funnel);
+        await _dbContext.SaveChangesAsync();
+        return funnel;
+    }
+
+    public async Task<List<CustomFunnel>> GetFunnelsByAppIdAsync(Guid appId)
+    {
+        return await _dbContext.Funnels.Where(f => f.AppId == appId).ToListAsync();
+    }
+
+    public async Task<object> CalculateCustomFunnelAsync(Guid appId, Guid funnelId, string mode)
+    {
+        var funnel = await _dbContext.Funnels.FirstOrDefaultAsync(f => f.Id == funnelId);
+        if (funnel == null) return null;
+
+        var results = new List<object>();
+        foreach (var stepLabel in funnel.Steps)
+        {
+            var baseQuery = _dbContext.Events.Where(e => e.AppId == appId && e.ElementTag == stepLabel);
+
+            int count;
+            if (mode == "total")
+            {
+                count = await baseQuery.CountAsync(); // Всі кліки (напр. 16)
+            }
+            else
+            {
+                count = await baseQuery.Select(e => e.SessionId).Distinct().CountAsync(); // Тільки люди (напр. 3)
+            }
+
+            results.Add(new { StepName = stepLabel, Count = count });
+        }
+        return new { FunnelName = funnel.Name, Data = results };
+    }
+
+    // Заглушка для інтерфейсу (якщо він вимагає стару версію)
+    public Task<object> GetFunnelAsync(string s1, string s2) => Task.FromResult<object>(null!);
 }

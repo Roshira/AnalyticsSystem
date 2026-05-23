@@ -67,7 +67,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Застосовуємо CORS політику
+app.UseStaticFiles();
+
 app.UseCors("AllowAnySite");
 
 app.UseAuthentication();

@@ -19,41 +19,89 @@ public class TelemetryController : ControllerBase
         _analyticsService = analyticsService;
     }
 
-    // [POST] api/telemetry/track - Сюди шле дані JS-скрипт
     [HttpPost("track")]
     public async Task<IActionResult> TrackEvent([FromBody] TrackEventRequest request)
     {
         var newEvent = new EventData
         {
+            AppId = request.AppId,
             SessionId = request.SessionId,
             EventType = request.EventType,
             Url = request.Url,
             ElementTag = request.ElementTag,
-            UserAgent = Request.Headers.UserAgent.ToString(), // Зчитуємо User-Agent з HTTP-запиту
+            UserAgent = Request.Headers.UserAgent.ToString(),
             Timestamp = DateTime.UtcNow
         };
-
-        // Пишемо подію в чергу (миттєве виконання)
         await _channel.Writer.WriteAsync(newEvent);
-
-        return Ok(); // Відпускаємо клієнта, не чекаючи запису в БД
+        return Ok();
     }
 
-    // [GET] api/telemetry/stats - Дані для Angular
     [Authorize]
     [HttpGet("stats")]
     public async Task<IActionResult> GetStats()
     {
-        var stats = await _analyticsService.GetGeneralStatsAsync();
-        return Ok(stats);
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        return Ok(await _analyticsService.GetGeneralStatsAsync(appId));
     }
 
-    // [GET] api/telemetry/funnel?step1=cart&step2=checkout
     [Authorize]
-    [HttpGet("funnel")]
-    public async Task<IActionResult> GetFunnel([FromQuery] string step1, [FromQuery] string step2)
+    [HttpGet("clicks")]
+    public async Task<IActionResult> GetClicks()
     {
-        var funnel = await _analyticsService.GetFunnelAsync(step1, step2);
-        return Ok(funnel);
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        return Ok(await _analyticsService.GetClickStatsAsync(appId));
     }
+
+    [Authorize]
+    [HttpGet("daily")]
+    public async Task<IActionResult> GetDailyStats([FromQuery] DateTime? from, [FromQuery] DateTime? to)
+    {
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        // Якщо дати не передані — беремо останній тиждень за замовчуванням
+        var startDate = from ?? DateTime.UtcNow.AddDays(-7);
+        var endDate = to ?? DateTime.UtcNow;
+
+        return Ok(await _analyticsService.GetDailyStatsAsync(appId, startDate, endDate));
+    }
+
+    [Authorize]
+    [HttpGet("available-elements")]
+    public async Task<IActionResult> GetAvailableElements()
+    {
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        var elements = await _analyticsService.GetClickStatsAsync(appId);
+        return Ok(elements);
+    }
+
+    [Authorize]
+    [HttpPost("funnels")]
+    public async Task<IActionResult> CreateFunnel([FromBody] CustomFunnel funnel)
+    {
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        funnel.AppId = appId;
+        var saved = await _analyticsService.SaveFunnelAsync(funnel);
+        return Ok(saved);
+    }
+
+    [Authorize]
+    [HttpGet("custom-funnels")]
+    // ВАЖЛИВО: додано [FromQuery] string mode
+    public async Task<IActionResult> GetCustomFunnels([FromQuery] string mode = "unique")
+    {
+        var claim = User.FindFirst("AppId");
+        if (claim == null) return Unauthorized();
+        var appId = Guid.Parse(claim.Value);
+
+        var funnels = await _analyticsService.GetFunnelsByAppIdAsync(appId);
+
+        var results = new List<object>();
+        foreach (var f in funnels)
+        {
+            // Тепер ми реально передаємо mode ("unique" або "total") у сервіс
+            var data = await _analyticsService.CalculateCustomFunnelAsync(appId, f.Id, mode);
+            results.Add(data);
+        }
+        return Ok(results);
+    }
+
 }
