@@ -16,6 +16,8 @@ export class ApiService {
 
   getStats() { return this.http.get<any>(`${this.baseUrl}/telemetry/stats`); }
   getClickStats() { return this.http.get<any>(`${this.baseUrl}/telemetry/clicks`); }
+
+  getUrlStats() { return this.http.get<any[]>(`${this.baseUrl}/telemetry/url-stats`); }
   
   // Оновлено: приймає дати
   getDailyChart(from: string, to: string) { 

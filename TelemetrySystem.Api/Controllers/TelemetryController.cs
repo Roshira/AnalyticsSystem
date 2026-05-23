@@ -57,9 +57,15 @@ public class TelemetryController : ControllerBase
     public async Task<IActionResult> GetDailyStats([FromQuery] DateTime? from, [FromQuery] DateTime? to)
     {
         var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
-        // Якщо дати не передані — беремо останній тиждень за замовчуванням
-        var startDate = from ?? DateTime.UtcNow.AddDays(-7);
-        var endDate = to ?? DateTime.UtcNow;
+
+        // Якщо дати не прийшли, беремо тиждень. Якщо прийшли - конвертуємо в UTC
+        var startDate = from.HasValue
+            ? DateTime.SpecifyKind(from.Value, DateTimeKind.Utc)
+            : DateTime.UtcNow.AddDays(-7);
+
+        var endDate = to.HasValue
+            ? DateTime.SpecifyKind(to.Value, DateTimeKind.Utc)
+            : DateTime.UtcNow;
 
         return Ok(await _analyticsService.GetDailyStatsAsync(appId, startDate, endDate));
     }
@@ -102,6 +108,14 @@ public class TelemetryController : ControllerBase
             results.Add(data);
         }
         return Ok(results);
+    }
+
+    [Authorize]
+    [HttpGet("url-stats")]
+    public async Task<IActionResult> GetUrlStats()
+    {
+        var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
+        return Ok(await _analyticsService.GetUrlStatsAsync(appId));
     }
 
 }

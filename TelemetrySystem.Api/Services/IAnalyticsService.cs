@@ -16,6 +16,7 @@ public interface IAnalyticsService
     Task<CustomFunnel> SaveFunnelAsync(CustomFunnel funnel);
     Task<List<CustomFunnel>> GetFunnelsByAppIdAsync(Guid appId);
 
+    Task<object> GetUrlStatsAsync(Guid appId);
 
 }
 
@@ -41,9 +42,9 @@ public class AnalyticsService : IAnalyticsService
 
     public async Task<object> GetDailyStatsAsync(Guid appId, DateTime from, DateTime to)
     {
-        // Приводимо до початку/кінця дня для точного пошуку
-        var startDate = from.Date;
-        var endDate = to.Date;
+        // ПРИМУСОВО вказуємо Kind = Utc, щоб PostgreSQL не видавав помилку
+        var startDate = DateTime.SpecifyKind(from.Date, DateTimeKind.Utc);
+        var endDate = DateTime.SpecifyKind(to.Date, DateTimeKind.Utc);
 
         var statsRaw = await _dbContext.Events
             .Where(e => e.AppId == appId && e.Timestamp.Date >= startDate && e.Timestamp.Date <= endDate)
@@ -126,6 +127,17 @@ public class AnalyticsService : IAnalyticsService
             results.Add(new { StepName = stepLabel, Count = count });
         }
         return new { FunnelName = funnel.Name, Data = results };
+    }
+
+    public async Task<object> GetUrlStatsAsync(Guid appId)
+    {
+        return await _dbContext.Events
+            .Where(e => e.AppId == appId)
+            .GroupBy(e => e.Url)
+            .Select(g => new { Url = g.Key, Count = g.Count() })
+            .OrderByDescending(x => x.Count)
+            .Take(5)
+            .ToListAsync();
     }
 
     // Заглушка для інтерфейсу (якщо він вимагає стару версію)
