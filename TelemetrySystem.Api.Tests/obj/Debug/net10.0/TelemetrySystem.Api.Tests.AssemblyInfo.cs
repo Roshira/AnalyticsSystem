@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TelemetrySystem.Api.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a9e848527c4fe6733e4164dfcf90ca1b4d24d29f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+28d809b56aa905201efe939d40d691a16bac06e3")]
 [assembly: System.Reflection.AssemblyProductAttribute("TelemetrySystem.Api.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TelemetrySystem.Api.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

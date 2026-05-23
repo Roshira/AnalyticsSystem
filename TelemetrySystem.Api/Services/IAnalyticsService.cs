@@ -11,7 +11,6 @@ public interface IAnalyticsService
     Task<object> GetFunnelAsync(Guid appId);
     Task<object> GetClickStatsAsync(Guid appId);
 
-    // Методи для No-Code конструктора
     Task<object> CalculateCustomFunnelAsync(Guid appId, Guid funnelId, string mode);
     Task<CustomFunnel> SaveFunnelAsync(CustomFunnel funnel);
     Task<List<CustomFunnel>> GetFunnelsByAppIdAsync(Guid appId);
@@ -42,7 +41,6 @@ public class AnalyticsService : IAnalyticsService
 
     public async Task<object> GetDailyStatsAsync(Guid appId, DateTime from, DateTime to)
     {
-        // ПРИМУСОВО вказуємо Kind = Utc, щоб PostgreSQL не видавав помилку
         var startDate = DateTime.SpecifyKind(from.Date, DateTimeKind.Utc);
         var endDate = DateTime.SpecifyKind(to.Date, DateTimeKind.Utc);
 
@@ -90,7 +88,6 @@ public class AnalyticsService : IAnalyticsService
             .ToListAsync();
     }
 
-    // --- РЕАЛІЗАЦІЯ КОНСТРУКТОРА ---
 
     public async Task<CustomFunnel> SaveFunnelAsync(CustomFunnel funnel)
     {
@@ -117,11 +114,11 @@ public class AnalyticsService : IAnalyticsService
             int count;
             if (mode == "total")
             {
-                count = await baseQuery.CountAsync(); // Всі кліки (напр. 16)
+                count = await baseQuery.CountAsync();
             }
             else
             {
-                count = await baseQuery.Select(e => e.SessionId).Distinct().CountAsync(); // Тільки люди (напр. 3)
+                count = await baseQuery.Select(e => e.SessionId).Distinct().CountAsync();
             }
 
             results.Add(new { StepName = stepLabel, Count = count });
@@ -140,6 +137,5 @@ public class AnalyticsService : IAnalyticsService
             .ToListAsync();
     }
 
-    // Заглушка для інтерфейсу (якщо він вимагає стару версію)
     public Task<object> GetFunnelAsync(string s1, string s2) => Task.FromResult<object>(null!);
 }

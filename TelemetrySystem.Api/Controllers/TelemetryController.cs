@@ -58,7 +58,6 @@ public class TelemetryController : ControllerBase
     {
         var appId = Guid.Parse(User.FindFirst("AppId")!.Value);
 
-        // Якщо дати не прийшли, беремо тиждень. Якщо прийшли - конвертуємо в UTC
         var startDate = from.HasValue
             ? DateTime.SpecifyKind(from.Value, DateTimeKind.Utc)
             : DateTime.UtcNow.AddDays(-7);
@@ -91,7 +90,6 @@ public class TelemetryController : ControllerBase
 
     [Authorize]
     [HttpGet("custom-funnels")]
-    // ВАЖЛИВО: додано [FromQuery] string mode
     public async Task<IActionResult> GetCustomFunnels([FromQuery] string mode = "unique")
     {
         var claim = User.FindFirst("AppId");
@@ -103,7 +101,6 @@ public class TelemetryController : ControllerBase
         var results = new List<object>();
         foreach (var f in funnels)
         {
-            // Тепер ми реально передаємо mode ("unique" або "total") у сервіс
             var data = await _analyticsService.CalculateCustomFunnelAsync(appId, f.Id, mode);
             results.Add(data);
         }

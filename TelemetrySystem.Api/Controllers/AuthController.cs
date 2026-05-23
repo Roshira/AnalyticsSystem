@@ -52,7 +52,6 @@ public class AuthController : ControllerBase
             var key = Encoding.ASCII.GetBytes(SecretKey);
             var tokenDescriptor = new SecurityTokenDescriptor
             {
-                // УВАГА: Тут обов'язково 2 аргументи (тип, значення) у кожному new Claim
                 Subject = new ClaimsIdentity(new[] {
                     new Claim(ClaimTypes.NameIdentifier, company.Id.ToString()),
                     new Claim("AppId", company.AppId.ToString())

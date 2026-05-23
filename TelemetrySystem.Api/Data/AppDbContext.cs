@@ -9,7 +9,7 @@ public class AppDbContext : DbContext
 
     public DbSet<EventData> Events { get; set; }
     public DbSet<Company> Companies { get; set; }
-    public DbSet<CustomFunnel> Funnels { get; set; } // ПЕРЕНЕСЕНО СЮДИ
+    public DbSet<CustomFunnel> Funnels { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

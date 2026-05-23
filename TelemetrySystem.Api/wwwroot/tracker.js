@@ -33,15 +33,12 @@
         let target = e.target;
         let resultName = "";
 
-        // 1. Якщо клікнули по кнопці або посиланню — беремо їхній текст
         const btnOrLink = target.closest('button, a');
         if (btnOrLink) {
             resultName = btnOrLink.innerText.trim();
         }
 
-        // 2. Якщо клікнули по INPUT — шукаємо назву (label або placeholder)
         if (!resultName && target.tagName === 'INPUT') {
-            // Спочатку шукаємо пов'язаний label (як у вашому коді Angular)
             const parent = target.closest('.form-group');
             const label = parent ? parent.querySelector('label') : null;
 
@@ -52,18 +49,14 @@
             }
         }
 
-        // 3. Якщо клікнули просто по тексту (наприклад, по самому Label)
         if (!resultName && target.tagName === 'LABEL') {
             resultName = target.innerText.trim();
         }
 
-        // --- ЖОРСТКА ПЕРЕВІРКА ---
-        // Якщо в результаті немає українських літер АБО це назва класу (починається з .) — ІГНОРУЄМО
         if (!resultName || !isUkrainian(resultName) || resultName.startsWith('.') || resultName.length > 50) {
             return;
         }
 
-        // Очищуємо від зайвих пробілів
         resultName = resultName.replace(/\s\s+/g, ' ').replace(/\n/g, ' ');
 
         console.log("%c [TELEMETRY] Відправлено клік: " + resultName, "color: #1a237e; font-weight: bold");

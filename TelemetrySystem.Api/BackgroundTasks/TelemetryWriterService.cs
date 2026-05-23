@@ -25,20 +25,16 @@ public class TelemetryWriterService : BackgroundService
     {
         _logger.LogInformation("Background Telemetry Writer started.");
 
-        // Читаємо події з черги, поки додаток працює
         await foreach (var eventData in _channel.Reader.ReadAllAsync(stoppingToken))
         {
             try
             {
-                // Оскільки AppDbContext є Scoped, ми маємо створити scope для фонової задачі
                 using var scope = _serviceProvider.CreateScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
                 dbContext.Events.Add(eventData);
                 await dbContext.SaveChangesAsync(stoppingToken);
 
-                // Для production тут краще збирати події в List<EventData> 
-                // і робити SaveChangesAsync раз на 100 подій або кожні 2 секунди (Batching).
             }
             catch (Exception ex)
             {
