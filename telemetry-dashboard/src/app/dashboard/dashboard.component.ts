@@ -16,7 +16,7 @@ import { takeUntil } from 'rxjs/operators';
       <!-- SIDEBAR -->
       <aside class="sidebar">
         <div class="sidebar-header">
-          <span class="logo-icon">🚀</span>
+          <span class="logo-icon"></span>
           <span class="logo-text">Tele<span>SaaS</span></span>
         </div>
         
